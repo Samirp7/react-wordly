@@ -1,122 +1,118 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import GameBoard from './components/GameBoard';
+import Keyboard from './components/Keyboard';
+import GameModal from './components/GameModal';
+import { getRandomWord } from './data/words';
+import { getKeyboardStatuses } from './utils/wordleLogic';
+import './App.css';
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const [solutionWord, setSolutionWord] = useState(() => getRandomWord());
+  const [currentGuess, setCurrentGuess] = useState('');
+  const [pastGuesses, setPastGuesses] = useState([]);
+  const [gameStatus, setGameStatus] = useState('IN_PROGRESS');
+  const [toastMessage, setToastMessage] = useState('');
+  const toastTimerRef = useRef(null);
+
+  const showToast = useCallback((msg) => {
+    setToastMessage(msg);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastMessage(''), 1800);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const handleInput = useCallback(
+    (rawKey) => {
+      if (gameStatus !== 'IN_PROGRESS') return;
+
+      const key = rawKey.toUpperCase();
+
+      if (key === 'ENTER') {
+        if (currentGuess.length < 5) {
+          showToast('Not enough letters');
+          return;
+        }
+
+        const updatedGuesses = [...pastGuesses, currentGuess];
+        setPastGuesses(updatedGuesses);
+        setCurrentGuess('');
+
+        if (currentGuess === solutionWord) {
+          setGameStatus('WON');
+        } else if (updatedGuesses.length >= 6) {
+          setGameStatus('LOST');
+        }
+        return;
+      }
+
+      if (key === 'BACKSPACE') {
+        setCurrentGuess((prev) => prev.slice(0, -1));
+        return;
+      }
+
+      if (/^[A-Z]$/.test(key) && currentGuess.length < 5) {
+        setCurrentGuess((prev) => prev + key);
+      }
+    },
+    [currentGuess, pastGuesses, solutionWord, gameStatus, showToast]
+  );
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      handleInput(event.key);
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleInput]);
+
+  const keyStatuses = useMemo(
+    () => getKeyboardStatuses(pastGuesses, solutionWord),
+    [pastGuesses, solutionWord]
+  );
+
+  const handleReset = () => {
+    setSolutionWord(getRandomWord());
+    setCurrentGuess('');
+    setPastGuesses([]);
+    setGameStatus('IN_PROGRESS');
+    setToastMessage('');
+  };
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="app-container">
+      <header className="app-header">
+        <h1>WORDLE</h1>
+      </header>
 
-      <div className="ticks"></div>
+      {toastMessage && <div className="toast">{toastMessage}</div>}
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      <main className="game-main">
+        <GameBoard
+          pastGuesses={pastGuesses}
+          currentGuess={currentGuess}
+          solutionWord={solutionWord}
+        />
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+        <Keyboard
+          onKeyPress={handleInput}
+          keyStatuses={keyStatuses}
+          disabled={gameStatus !== 'IN_PROGRESS'}
+        />
+      </main>
+
+      <GameModal
+        gameStatus={gameStatus}
+        solutionWord={solutionWord}
+        attempts={pastGuesses.length}
+        onReset={handleReset}
+      />
+    </div>
+  );
 }
-
-export default App
